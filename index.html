@@ -4,87 +4,115 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chess Master</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#111827;color:white;font-family:Arial;text-align:center;padding:18px}
+body{margin:0;background:#111827;color:white;font-family:Arial;text-align:center;padding:15px}
 h1{color:#facc15}
-#board{display:grid;grid-template-columns:repeat(8,1fr);max-width:480px;margin:20px auto}
-.cell{aspect-ratio:1;display:grid;place-items:center;font-size:clamp(23px,7vw,45px);cursor:pointer}
+#board{display:grid;grid-template-columns:repeat(8,1fr);max-width:480px;margin:18px auto}
+.cell{aspect-ratio:1;display:grid;place-items:center;font-size:clamp(23px,8vw,48px);cursor:pointer;position:relative}
 .light{background:#f0d9b5;color:#111}
 .dark{background:#779556;color:#111}
 .selected{outline:4px solid #facc15;outline-offset:-4px}
-button{background:#facc15;border:0;border-radius:9px;padding:12px 18px;font-weight:bold;margin:5px}
-#status{margin:15px}
+button,select{background:#facc15;border:0;border-radius:8px;padding:11px;margin:5px;font-weight:bold}
+#status{padding:10px}
+#history{max-width:480px;margin:12px auto;color:#ddd;word-wrap:break-word}
 </style>
 </head>
 <body>
 <h1>♟ Chess Master</h1>
-<p>Шахматы против компьютера</p>
+<p>Играй против шахматного бота 🤖</p>
+<div>
+<label for="level">Сложность:</label>
+<select id="level">
+<option value="1">Лёгкая</option>
+<option value="2" selected>Средняя</option>
+<option value="3">Сложная</option>
+</select>
+</div>
 <div id="status">Твой ход — белые</div>
 <div id="board"></div>
+<div id="history">История ходов: пока пусто</div>
 <button onclick="restart()">Новая игра</button>
 <script>
-const start="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
+const game=new Chess();
 const symbols={k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟",K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙"};
-let board=[],selected=-1,turn="w",busy=false;
-function restart(){
- board=start.split("/").flatMap(row=>{let a=[];for(let c of row){if(+c)a.push(...Array(+c).fill(""));else a.push(c)}return a});
- selected=-1;turn="w";busy=false;draw();status("Твой ход — белые");
+let selected=null,busy=false,history=[];
+function say(t){document.getElementById("status").textContent=t}
+function render(){
+ const board=document.getElementById("board");
+ board.innerHTML="";
+ const pos=game.board();
+ pos.forEach((row,r)=>row.forEach((piece,c)=>{
+  const sq="abcdefgh"[c]+(8-r);
+  const el=document.createElement("div");
+  el.className="cell "+((r+c)%2?"dark":"light");
+  if(selected===sq)el.classList.add("selected");
+  el.textContent=piece?symbols[piece.color==="w"?piece.type.toUpperCase():piece.type]:"";
+  el.onclick=()=>clickSquare(sq);
+  board.appendChild(el);
+ }));
+ document.getElementById("history").textContent=
+ "Ходы: "+(game.history().join(" ")||"пока пусто");
 }
-function status(t){document.getElementById("status").textContent=t}
-function draw(){
- let el=document.getElementById("board");el.innerHTML="";
- board.forEach((p,i)=>{
- let d=document.createElement("div");
- d.className="cell "+((Math.floor(i/8)+i%8)%2?"dark":"light")+(selected===i?" selected":"");
- d.textContent=symbols[p]||"";
- d.onclick=()=>click(i);el.appendChild(d);
- });
-}
-function click(i){
- if(busy||turn!=="w")return;
- if(selected<0){if(board[i]&&board[i]===board[i].toUpperCase()){selected=i;draw()}return}
- if(selected===i){selected=-1;draw();return}
- if(board[i]&&board[i]===board[i].toUpperCase()){selected=i;draw();return}
- let p=board[selected],target=board[i];
- if(!p)return;
- board[i]=p;board[selected]="";
- if(p==="P"&&i<8)board[i]="Q";
- selected=-1;turn="b";draw();
- if(target.toLowerCase()==="k"){status("Ты выиграл!");turn="x";return}
- status("Компьютер думает...");
- busy=true;setTimeout(bot,500);
-}
-function bot(){
- let moves=[];
- board.forEach((p,i)=>{
- if(p&&p===p.toLowerCase()){
- for(let j=0;j<64;j++){
- if(i===j||board[j]&&board[j]===board[j].toLowerCase())continue;
- let r=Math.floor(i/8),c=i%8,R=Math.floor(j/8),C=j%8;
- let ok=false;
- switch(p){
- case "p":ok=(C===c&&R===r+1&&!board[j]||Math.abs(C-c)===1&&R===r+1&&!!board[j]);break;
- case "n":ok=(Math.abs(R-r)===2&&Math.abs(C-c)===1||Math.abs(R-r)===1&&Math.abs(C-c)===2);break;
- case "k":ok=Math.abs(R-r)<=1&&Math.abs(C-c)<=1;break;
- case "r":ok=R===r||C===c;break;
- case "b":ok=Math.abs(R-r)===Math.abs(C-c);break;
- case "q":ok=R===rC===cMath.abs(R-r)===Math.abs(C-c);
+function clickSquare(sq){
+ if(busygame.game_over()game.turn()!=="w")return;
+ if(selected){
+  let move=game.move({from:selected,to:sq,promotion:"q"});
+  if(move){
+   selected=null;render();checkEnd();
+   if(!game.game_over()){
+    busy=true;say("Бот думает...");
+    setTimeout(botMove,250);
+   }
+   return;
+  }
  }
- if(ok)moves.push([i,j]);
- }
- }
- });
- if(!moves.length){status("Компьютер не может сделать ход");busy=false;return}
- let m=moves[Math.floor(Math.random()*moves.length)];
- let captured=board[m[1]];
- board[m[1]]=board[m[0]];board[m[0]]="";
- if(board[m[1]]==="p"&&m[1]>=56)board[m[1]]="q";
- draw();busy=false;turn="w";
- if(captured==="K"){status("Компьютер выиграл!");turn="x"}
- else status("Твой ход — белые");
+ const piece=game.get(sq);
+ if(piece&&piece.color==="w"){selected=sq;render()}
+ else {selected=null;render()}
 }
-restart();
-</script>
-</body>
-</html>
+function evaluate(){
+ const values={p:100,n:320,b:330,r:500,q:900,k:20000};
+ let score=0;
+ const b=game.board();
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  const p=b[r][c];
+  if(p)score+=(p.color==="b"?1:-1)*values[p.type];
+ }
+ return score;
+}
+function search(depth,alpha,beta){
+ if(depth===0||game.game_over())return evaluate();
+ const moves=game.moves({verbose:true});
+ if(game.turn()==="b"){
+  let best=-Infinity;
+  for(const m of moves){
+   game.move(m);
+   best=Math.max(best,search(depth-1,alpha,beta));
+   game.undo();alpha=Math.max(alpha,best);
+   if(beta<=alpha)break;
+  }
+  return best;
+ }else{
+  let best=Infinity;
+  for(const m of moves){
+   game.move(m);
+   best=Math.min(best,search(depth-1,alpha,beta));
+   game.undo();beta=Math.min(beta,best);
+   if(beta<=alpha)break;
+  }
+  return best;
+ }
+}
+function botMove(){
+ if(game.game_over()){busy=false;checkEnd();return}
+ const level=Number(document.getElementById("level").value);
+ const depth=level===1?1:level===2?2:3;
+ const moves=game.moves({verbose:true});
+ let best=-Infinity,choices=[];
+ for(const m of moves){
+  game.move(m);
+  const score=search(depth-1,-Infinity,Infinity);
+  game.undo();
+  if(score>best){best=score;choices=[m]}
